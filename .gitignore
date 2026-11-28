@@ -51,7 +51,10 @@ Thumbs.db
 # Capturas adjuntadas al agente de Replit
 attached_assets/
 
-# Variables de entorno locales
+# pnpm installed by scripts/build-production.sh
+.tools/
+
+# Local environment variables
 .env
 .env.*
 !.env.example

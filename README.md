@@ -133,8 +133,9 @@ In production a single Node service serves both the API and the built front end,
 
 | Setting | Value |
 |---------|-------|
-| Build command | `pnpm install --frozen-lockfile && pnpm run build` |
-| Start command | `pnpm start` |
+| Build command | `bash scripts/build-production.sh` (installs the pinned pnpm, then installs and builds) |
+| Start command | `node --enable-source-maps artifacts/api-server/dist/index.mjs` |
+| Node version | 24, from `.node-version` |
 | Health check | `/api/healthz` (checks the database too) |
 
 And these environment variables, besides `DATABASE_URL` (add `?sslmode=require` if the provider needs SSL) and, optionally, `OPENAI_API_KEY`:
