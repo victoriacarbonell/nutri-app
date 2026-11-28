@@ -12,6 +12,7 @@ import {
 } from "../lib/auth";
 import { HttpError, notFound } from "../lib/http-error";
 import { requireUser } from "../middlewares/current-user";
+import { assertLoginAllowed, recordLoginFailure, recordLoginSuccess } from "../lib/login-limiter";
 
 const router = Router();
 
@@ -28,6 +29,12 @@ async function startSession(res: Response, userId: number) {
 
 router.post("/register", async (req, res) => {
   const body = RegisterBody.parse(req.body);
+
+  // SIGNUP_ENABLED=false closes registration completely (e.g. once the owner
+  // has created their account on a personal deployment).
+  if (process.env.SIGNUP_ENABLED === "false") {
+    throw new HttpError(403, "registration_closed", "El registro está cerrado");
+  }
 
   // With SIGNUP_CODE set, only people who know it can sign up.
   const signupCode = process.env.SIGNUP_CODE;
@@ -50,14 +57,18 @@ router.post("/register", async (req, res) => {
 router.post("/login", async (req, res) => {
   const body = LoginBody.parse(req.body);
   const email = body.email.trim().toLowerCase();
+  const ip = req.ip ?? "unknown";
+  assertLoginAllowed(ip, email);
   const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
 
   // Same message whether the email doesn't exist or the password is wrong, so
   // it doesn't reveal which emails have an account.
   if (!user || !(await verifyPassword(body.password, user.passwordHash))) {
+    recordLoginFailure(ip, email);
     throw new HttpError(401, "invalid_credentials", "Email o contraseña incorrectos");
   }
 
+  recordLoginSuccess(email);
   await startSession(res, user.id);
   res.json(toAuthUser(user));
 });

@@ -129,6 +129,25 @@ Each user signs up with an email and password (scrypt hash) and gets an `httpOnl
 
 The app runs locally, with PostgreSQL in Docker. It doesn't have a published version yet.
 
+In production a single Node service serves both the API and the built front end, so everything lives on one HTTPS origin and the session cookie needs no CORS. A host only needs:
+
+| Setting | Value |
+|---------|-------|
+| Build command | `pnpm install --frozen-lockfile && pnpm run build` |
+| Start command | `pnpm start` |
+| Health check | `/api/healthz` (checks the database too) |
+
+And these environment variables, besides `DATABASE_URL` (add `?sslmode=require` if the provider needs SSL) and, optionally, `OPENAI_API_KEY`:
+
+| Variable | Value | Why |
+|----------|-------|-----|
+| `NODE_ENV` | `production` | The session cookie is only sent over HTTPS |
+| `RUN_MIGRATIONS` | `true` | Pending migrations are applied on start |
+| `TRUST_PROXY` | `1` | The login limiter sees the client's real IP behind the host's proxy |
+| `SIGNUP_ENABLED` | `false` | Closes registration once your account exists |
+
+Failed logins are limited per IP and per email (20 and 5 every 15 minutes).
+
 ## Next steps
 
 - [x] User accounts and sessions

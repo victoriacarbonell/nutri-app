@@ -5,8 +5,25 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { errorHandler, notFoundHandler } from "./middlewares/error-handler";
+import { serveWebApp } from "./middlewares/web-app";
 
 const app: Express = express();
+
+// Behind a hosting proxy, trust its X-Forwarded-* headers so req.ip is the
+// client's real address (used by the login limiter). Off by default, because
+// trusting them without a proxy would let anyone fake their IP.
+if (process.env.TRUST_PROXY) {
+  app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+}
+app.disable("x-powered-by");
+
+// Basic security headers for every response.
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-Frame-Options", "DENY");
+  next();
+});
 
 app.use(
   pinoHttp({
@@ -42,6 +59,9 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 app.use("/api", router);
 app.use("/api", notFoundHandler);
+
+// The built front end, when there is one (production).
+serveWebApp(app);
 
 // Must be last: turns any error into a JSON response.
 app.use(errorHandler);
